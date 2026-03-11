@@ -1,0 +1,455 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khám Phá Bức Tranh Bí Ẩn</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #E0F2FE; /* sky-100 */
+            background-image: radial-gradient(#bae6fd 2px, transparent 2px); /* sky-200 */
+            background-size: 30px 30px;
+        }
+
+        /* Hiệu ứng rung khi trả lời sai */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        /* Hiệu ứng nảy khi xuất hiện màn hình */
+        @keyframes popIn {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .screen-active {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            display: flex !important;
+        }
+
+        /* Cấu hình lưới mảnh ghép */
+        .puzzle-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            border: 8px solid #ffffff;
+            background-color: #000;
+        }
+
+        .puzzle-image {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .puzzle-grid {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            grid-template-columns: repeat(20, 1fr);
+            grid-template-rows: repeat(15, 1fr);
+        }
+
+        .puzzle-piece {
+            background-color: #1e3a8a; /* blue-900 */
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+            transform: scale(1);
+            z-index: 10;
+        }
+
+        .puzzle-piece.revealed {
+            opacity: 0;
+            transform: scale(0.8);
+            pointer-events: none;
+        }
+
+        /* Thiết kế nút đáp án */
+        .option-btn {
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .option-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800 flex flex-col items-center justify-center p-4 lg:p-8">
+
+    <!-- MÀN HÌNH BẮT ĐẦU -->
+    <div id="screen-start" class="screen-active flex-col items-center justify-center w-full max-w-3xl bg-white p-10 rounded-3xl shadow-2xl text-center border-4 border-blue-200">
+        <div class="bg-blue-100 text-blue-800 p-4 rounded-full mb-6 inline-block">
+            <svg class="w-16 h-16" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zm1 11H9v-2h2v2zm0-4H9V5h2v4z"></path></svg>
+        </div>
+        <h1 class="text-4xl md:text-5xl font-black text-blue-600 mb-6 drop-shadow-sm uppercase">Khám Phá Bức Tranh Bí Ẩn</h1>
+        
+        <div class="bg-blue-50 border-l-4 border-orange-500 p-6 rounded-r-xl text-left mb-10 text-lg md:text-xl text-gray-700 leading-relaxed shadow-sm">
+            <p class="mb-3 font-semibold text-blue-900">🎮 Hướng dẫn luật chơi:</p>
+            <ul class="list-disc pl-6 space-y-2">
+                <li>Trả lời đúng câu hỏi để mở các mảnh ghép của bức tranh.</li>
+                <li>Mỗi câu đúng sẽ mở ngẫu nhiên từ <b>15 - 25</b> mảnh ghép.</li>
+                <li>Trả lời sai, bạn sẽ được chọn lại.</li>
+                <li>Hoàn thành tất cả câu hỏi để chiêm ngưỡng toàn bộ bức tranh bí ẩn!</li>
+            </ul>
+        </div>
+
+        <button onclick="startGame()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-12 rounded-full text-2xl shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1 active:translate-y-0 border-b-4 border-orange-700">
+            BẮT ĐẦU CHƠI NGAY!
+        </button>
+    </div>
+
+    <!-- MÀN HÌNH CHƠI GAME -->
+    <div id="screen-game" class="hidden w-full max-w-7xl flex-col lg:flex-row gap-8 items-start">
+        
+        <!-- CỘT TRÁI: BỨC TRANH -->
+        <div class="w-full lg:w-7/12 xl:w-8/12 flex flex-col">
+            <div class="bg-white p-4 rounded-3xl shadow-xl border-2 border-blue-100">
+                <div class="flex justify-between items-center mb-3 px-2">
+                    <h2 class="text-xl font-bold text-blue-800 flex items-center gap-2">
+                        <span>🖼️ Bức Tranh Bí Ẩn</span>
+                    </h2>
+                    <div class="bg-orange-100 text-orange-700 font-bold px-4 py-1.5 rounded-full text-sm border border-orange-200">
+                        Đã mở: <span id="pieces-opened-count">0</span>/300
+                    </div>
+                </div>
+                <!-- Container 4:3 -->
+                <div class="puzzle-container">
+                    <img src="https://statics.vinwonders.com/son-doong-cave_1693414330.jpg" alt="Mystery Image" class="puzzle-image">
+                    <div id="puzzle-grid" class="puzzle-grid">
+                        <!-- Mảnh ghép được tạo bằng JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: CÂU HỎI -->
+        <div class="w-full lg:w-5/12 xl:w-4/12 flex flex-col gap-4">
+            
+            <!-- Thanh trạng thái -->
+            <div class="bg-white p-5 rounded-3xl shadow-xl flex justify-between items-center border-2 border-blue-100">
+                <div>
+                    <p class="text-gray-500 font-semibold text-sm uppercase tracking-wider">Tiến độ</p>
+                    <p class="text-2xl font-black text-blue-600">Câu <span id="current-q-num">1</span>/<span id="total-q-num">15</span></p>
+                </div>
+                <div class="text-right">
+                    <p class="text-gray-500 font-semibold text-sm uppercase tracking-wider">Điểm số</p>
+                    <p class="text-2xl font-black text-orange-500"><span id="score-display">0</span></p>
+                </div>
+            </div>
+
+            <!-- Khu vực câu hỏi -->
+            <div class="bg-white p-6 md:p-8 rounded-3xl shadow-xl flex-grow border-2 border-blue-100 relative">
+                
+                <h3 class="text-xl md:text-2xl font-bold text-gray-800 mb-6 leading-snug" id="question-text">
+                    Nội dung câu hỏi sẽ hiển thị ở đây?
+                </h3>
+
+                <div class="space-y-4" id="options-container">
+                    <!-- Nút đáp án -->
+                    <button onclick="checkAnswer('A')" id="btn-A" class="option-btn w-full text-left bg-gray-50 border-2 border-gray-200 hover:border-blue-400 hover:bg-blue-50 text-gray-700 font-bold py-4 px-6 rounded-2xl text-lg flex items-center">
+                        <span class="bg-white border-2 border-gray-300 text-gray-600 w-10 h-10 flex items-center justify-center rounded-xl mr-4 font-black shadow-sm">A</span>
+                        <span id="opt-A-text" class="flex-1">Đáp án A</span>
+                    </button>
+                    
+                    <button onclick="checkAnswer('B')" id="btn-B" class="option-btn w-full text-left bg-gray-50 border-2 border-gray-200 hover:border-blue-400 hover:bg-blue-50 text-gray-700 font-bold py-4 px-6 rounded-2xl text-lg flex items-center">
+                        <span class="bg-white border-2 border-gray-300 text-gray-600 w-10 h-10 flex items-center justify-center rounded-xl mr-4 font-black shadow-sm">B</span>
+                        <span id="opt-B-text" class="flex-1">Đáp án B</span>
+                    </button>
+
+                    <button onclick="checkAnswer('C')" id="btn-C" class="option-btn w-full text-left bg-gray-50 border-2 border-gray-200 hover:border-blue-400 hover:bg-blue-50 text-gray-700 font-bold py-4 px-6 rounded-2xl text-lg flex items-center">
+                        <span class="bg-white border-2 border-gray-300 text-gray-600 w-10 h-10 flex items-center justify-center rounded-xl mr-4 font-black shadow-sm">C</span>
+                        <span id="opt-C-text" class="flex-1">Đáp án C</span>
+                    </button>
+
+                    <button onclick="checkAnswer('D')" id="btn-D" class="option-btn w-full text-left bg-gray-50 border-2 border-gray-200 hover:border-blue-400 hover:bg-blue-50 text-gray-700 font-bold py-4 px-6 rounded-2xl text-lg flex items-center">
+                        <span class="bg-white border-2 border-gray-300 text-gray-600 w-10 h-10 flex items-center justify-center rounded-xl mr-4 font-black shadow-sm">D</span>
+                        <span id="opt-D-text" class="flex-1">Đáp án D</span>
+                    </button>
+                </div>
+
+                <!-- Thông báo phản hồi -->
+                <div id="feedback-message" class="absolute inset-x-0 bottom-[-20px] mx-auto w-max py-2 px-6 rounded-full font-black text-xl shadow-lg opacity-0 transition-opacity duration-300 z-20 pointer-events-none transform translate-y-4">
+                    Thông báo
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH KẾT QUẢ -->
+    <div id="screen-result" class="hidden flex-col items-center justify-center w-full max-w-2xl bg-white p-10 rounded-3xl shadow-2xl text-center border-4 border-blue-200 relative overflow-hidden">
+        
+        <!-- Hoa giấy trang trí -->
+        <div class="absolute top-0 left-0 w-full h-20 bg-gradient-to-b from-blue-100 to-transparent"></div>
+        
+        <h2 class="text-4xl md:text-5xl font-black text-blue-600 mb-2 uppercase z-10">HOÀN THÀNH!</h2>
+        <p class="text-xl text-gray-600 font-semibold mb-8 z-10">Bạn đã khám phá thành công bức tranh bí ẩn.</p>
+
+        <div class="bg-gradient-to-br from-blue-50 to-orange-50 w-full rounded-2xl p-8 mb-8 shadow-inner border border-gray-100 z-10">
+            <p class="text-gray-500 font-bold uppercase tracking-widest mb-2">Kết quả của bạn</p>
+            <div class="flex justify-center items-end gap-2 mb-4">
+                <span class="text-6xl font-black text-orange-500 leading-none" id="result-score">15</span>
+                <span class="text-3xl font-bold text-gray-400 leading-none mb-1">/ 15</span>
+            </div>
+            
+            <div class="mt-6 pt-6 border-t border-gray-200">
+                <p class="text-gray-600 font-semibold mb-2">Đánh giá:</p>
+                <div id="result-remark" class="text-3xl font-black text-blue-700 inline-block bg-blue-100 px-6 py-2 rounded-full">
+                    Xuất sắc! 🌟
+                </div>
+            </div>
+        </div>
+
+        <button onclick="startGame()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-12 rounded-full text-xl shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1 active:translate-y-0 border-b-4 border-blue-800 z-10">
+            🔄 CHƠI LẠI TỪ ĐẦU
+        </button>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // Dữ liệu câu hỏi mặc định
+        const defaultQuestions = [
+            { q: "Khi đốt kim loại Ca trong ngọn lửa đèn cồn, ngọn lửa có màu gì?", a: "Đỏ gạch", b: "Xanh lục", c: "Vàng", d: "Tím", correct: "A" },
+            { q: "Cho các kim loại: Be, Mg, Ca, Sr, Ba. Kim loại có tính khử mạnh nhất là:", a: "Be", b: "Mg", c: "Ca", d: "Ba", correct: "D" },
+            { q: "Kim loại Mg được sử dụng nhiều trong pháo sáng vì:", a: "Cháy với ngọn lửa sáng chói", b: "Có nhiệt độ nóng chảy thấp", c: "Dễ tan trong nước", d: "Có khối lượng riêng lớn", correct: "A" },
+            { q: "Dãy kim loại kiềm thổ nào sau đây được sắp xếp đúng theo chiều tăng dần bán kính nguyên tử?", a: "Be < Mg < Ca < Sr < Ba", b: "Ba < Sr < Ca < Mg < Be", c: "Mg < Be < Ca < Sr < Ba", d: "Be < Ca < Mg < Sr < Ba", correct: "A" },
+            { q: "Khi đốt kim loại Ba trong ngọn lửa đèn cồn, ngọn lửa có màu gì?", a: "Đỏ gạch", b: "Xanh lục", c: "Vàng", d: "Tím", correct: "B" },
+            { q: "Theo chiều từ Be → Ba, năng lượng ion hóa thứ nhất của kim loại kiềm thổ biến đổi như thế nào?", a: "Tăng dần", b: "Giảm dần", c: "Không đổi", d: "Tăng rồi giảm", correct: "B" },
+            { q: "Kim loại Mg được dùng nhiều trong hợp kim nhẹ của ngành hàng không vì:", a: "Có khối lượng riêng nhỏ", b: "Có màu trắng bạc", c: "Có nhiệt độ nóng chảy thấp", d: "Dẫn điện kém", correct: "A" },
+            { q: "Trong các kim loại sau, kim loại nào phản ứng mạnh nhất với nước ở điều kiện thường?", a: "Mg", b: "Ca", c: "Sr", d: "Ba", correct: "D" },
+            { q: "Kim loại Mg cháy trong không khí tạo sản phẩm chủ yếu là:", a: "MgCl₂", b: "MgCO₃", c: "MgO", d: "MgSO₄", correct: "C" },
+            { q: "Nhận xét nào sau đây đúng về kim loại kiềm thổ?", a: "Đều phản ứng mạnh với nước ở nhiệt độ thường", b: "Đều có cấu hình electron lớp ngoài cùng ns²", c: "Đều tồn tại trong tự nhiên ở dạng đơn chất", d: "Đều có số oxi hóa +1 trong hợp chất", correct: "B" },
+            { q: "Kim loại Ca được dùng làm chất khử trong luyện kim vì:", a: "Có tính khử mạnh", b: "Có khối lượng riêng lớn", c: "Có màu trắng bạc", d: "Có nhiệt độ nóng chảy thấp", correct: "A" },
+            { q: "Khoáng vật dolomit có thành phần hóa học là:", a: "CaCO₃", b: "MgCO₃", c: "CaCO₃·MgCO₃", d: "CaSO₄", correct: "C" },
+            { q: "Khi đốt muối Sr trong ngọn lửa đèn cồn, ngọn lửa có màu gì?", a: "Đỏ thẫm", b: "Xanh lục", c: "Vàng", d: "Tím", correct: "A" },
+            { q: "Kim loại Ca phản ứng với nước ở điều kiện thường tạo ra sản phẩm nào sau đây?", a: "CaO và H₂", b: "Ca(OH)₂ và H₂", c: "CaCO₃ và H₂", d: "CaCl₂ và H₂", correct: "B" },
+            { q: "Trong tự nhiên, kim loại kiềm thổ tồn tại chủ yếu dưới dạng nào?", a: "Đơn chất", b: "Hợp chất", c: "Ion tự do", d: "Khí", correct: "B" }
+        ];
+
+        // Biến trạng thái trò chơi
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let hiddenPieces = []; // Lưu danh sách ID các mảnh ghép chưa mở
+        let isProcessing = false; // Ngăn chặn bấm nhiều lần khi đang xử lý hiệu ứng
+        const totalPieces = 20 * 15; // Lưới 20 cột, 15 hàng = 300 mảnh
+
+        // Khởi tạo và thiết lập màn hình
+        function switchScreen(screenId) {
+            document.getElementById('screen-start').classList.remove('screen-active');
+            document.getElementById('screen-game').classList.remove('screen-active');
+            document.getElementById('screen-result').classList.remove('screen-active');
+            
+            document.getElementById('screen-start').classList.add('hidden');
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-result').classList.add('hidden');
+            
+            const targetScreen = document.getElementById(screenId);
+            targetScreen.classList.remove('hidden');
+            // Force reflow để trigger animation
+            void targetScreen.offsetWidth; 
+            targetScreen.classList.add('screen-active');
+        }
+
+        // Bắt đầu trò chơi mới
+        function startGame() {
+            currentQuestionIndex = 0;
+            score = 0;
+            isProcessing = false;
+            
+            // Tạo mảng danh sách ID mảnh ghép (từ 0 đến 299)
+            hiddenPieces = Array.from({length: totalPieces}, (_, i) => i);
+            document.getElementById('pieces-opened-count').innerText = 0;
+
+            // Xóa lưới cũ và tạo lưới mới
+            const grid = document.getElementById('puzzle-grid');
+            grid.innerHTML = '';
+            for (let i = 0; i < totalPieces; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'puzzle-piece';
+                piece.id = `piece-${i}`;
+                grid.appendChild(piece);
+            }
+
+            // Cập nhật giao diện
+            document.getElementById('total-q-num').innerText = defaultQuestions.length;
+            updateScoreDisplay();
+            loadQuestion();
+            switchScreen('screen-game');
+        }
+
+        // Tải câu hỏi hiện tại lên UI
+        function loadQuestion() {
+            const qData = defaultQuestions[currentQuestionIndex];
+            
+            // Cập nhật số câu
+            document.getElementById('current-q-num').innerText = currentQuestionIndex + 1;
+            
+            // Cập nhật nội dung
+            document.getElementById('question-text').innerText = qData.q;
+            document.getElementById('opt-A-text').innerText = qData.a;
+            document.getElementById('opt-B-text').innerText = qData.b;
+            document.getElementById('opt-C-text').innerText = qData.c;
+            document.getElementById('opt-D-text').innerText = qData.d;
+
+            // Đặt lại style các nút đáp án
+            const options = ['A', 'B', 'C', 'D'];
+            options.forEach(opt => {
+                const btn = document.getElementById(`btn-${opt}`);
+                const letterBox = btn.querySelector('span:first-child');
+                
+                // Trả về style mặc định
+                btn.className = 'option-btn w-full text-left bg-gray-50 border-2 border-gray-200 hover:border-blue-400 hover:bg-blue-50 text-gray-700 font-bold py-4 px-6 rounded-2xl text-lg flex items-center';
+                letterBox.className = 'bg-white border-2 border-gray-300 text-gray-600 w-10 h-10 flex items-center justify-center rounded-xl mr-4 font-black shadow-sm';
+            });
+        }
+
+        // Hiển thị thông báo Nổi
+        function showFloatingMessage(text, isSuccess) {
+            const msgBox = document.getElementById('feedback-message');
+            msgBox.innerText = text;
+            msgBox.className = `absolute inset-x-0 bottom-4 mx-auto w-max py-2 px-6 rounded-full font-black text-xl shadow-lg transition-all duration-300 z-20 pointer-events-none transform -translate-y-8 ${
+                isSuccess ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
+            }`;
+            
+            msgBox.style.opacity = '1';
+            
+            setTimeout(() => {
+                msgBox.style.opacity = '0';
+                msgBox.classList.remove('-translate-y-8');
+                msgBox.classList.add('translate-y-4');
+            }, 1200);
+        }
+
+        // Mở các mảnh ghép
+        function revealPieces(count) {
+            const actualCount = Math.min(count, hiddenPieces.length);
+            for (let i = 0; i < actualCount; i++) {
+                // Chọn ngẫu nhiên 1 chỉ số trong mảng hiddenPieces
+                const randomIdx = Math.floor(Math.random() * hiddenPieces.length);
+                const pieceId = hiddenPieces[randomIdx];
+                
+                // Mở mảnh đó
+                const pieceElement = document.getElementById(`piece-${pieceId}`);
+                if (pieceElement) {
+                    // Delay nhỏ tạo hiệu ứng mở lác đác cho đẹp
+                    setTimeout(() => {
+                        pieceElement.classList.add('revealed');
+                    }, i * 15); // Mỗi mảnh trễ 15ms so với mảnh trước
+                }
+                
+                // Xóa mảnh đã mở khỏi danh sách chưa mở
+                hiddenPieces.splice(randomIdx, 1);
+            }
+            
+            // Cập nhật số đếm
+            const openedCount = totalPieces - hiddenPieces.length;
+            document.getElementById('pieces-opened-count').innerText = openedCount;
+        }
+
+        // Cập nhật điểm
+        function updateScoreDisplay() {
+            document.getElementById('score-display').innerText = score;
+        }
+
+        // Xử lý khi chọn đáp án
+        function checkAnswer(selectedOption) {
+            if (isProcessing) return;
+            isProcessing = true;
+
+            const currentQData = defaultQuestions[currentQuestionIndex];
+            const isCorrect = selectedOption === currentQData.correct;
+            const btn = document.getElementById(`btn-${selectedOption}`);
+            const letterBox = btn.querySelector('span:first-child');
+
+            if (isCorrect) {
+                // UI - Đúng
+                btn.classList.remove('bg-gray-50', 'border-gray-200', 'text-gray-700', 'hover:border-blue-400', 'hover:bg-blue-50');
+                btn.classList.add('bg-green-500', 'border-green-600', 'text-white', 'shadow-md');
+                letterBox.classList.remove('bg-white', 'border-gray-300', 'text-gray-600');
+                letterBox.classList.add('bg-green-600', 'border-green-700', 'text-white');
+                
+                showFloatingMessage('CHÍNH XÁC! 🎉', true);
+                score++;
+                updateScoreDisplay();
+
+                // Logic mở mảnh ghép
+                const isLastQuestion = currentQuestionIndex === defaultQuestions.length - 1;
+                // Nếu là câu cuối, mở toàn bộ. Nếu không, mở ngẫu nhiên 15-25 mảnh
+                const piecesToOpen = isLastQuestion ? hiddenPieces.length : Math.floor(Math.random() * 11) + 15; 
+                revealPieces(piecesToOpen);
+
+                // Chờ hiệu ứng rồi qua câu tiếp theo
+                setTimeout(() => {
+                    currentQuestionIndex++;
+                    if (currentQuestionIndex < defaultQuestions.length) {
+                        loadQuestion();
+                        isProcessing = false;
+                    } else {
+                        endGame();
+                    }
+                }, 1800);
+
+            } else {
+                // UI - Sai
+                btn.classList.remove('bg-gray-50', 'border-gray-200', 'text-gray-700');
+                btn.classList.add('bg-red-500', 'border-red-600', 'text-white', 'animate-shake');
+                letterBox.classList.remove('bg-white', 'border-gray-300', 'text-gray-600');
+                letterBox.classList.add('bg-red-600', 'border-red-700', 'text-white');
+                
+                showFloatingMessage('CHƯA ĐÚNG! Thử lại nhé. 😅', false);
+
+                // Khôi phục nút sau 1 giây cho phép chọn lại
+                setTimeout(() => {
+                    btn.classList.remove('bg-red-500', 'border-red-600', 'text-white', 'animate-shake');
+                    btn.classList.add('bg-gray-50', 'border-gray-200', 'text-gray-700');
+                    letterBox.classList.remove('bg-red-600', 'border-red-700', 'text-white');
+                    letterBox.classList.add('bg-white', 'border-gray-300', 'text-gray-600');
+                    isProcessing = false;
+                }, 1000);
+            }
+        }
+
+        // Kết thúc trò chơi
+        function endGame() {
+            document.getElementById('result-score').innerText = score;
+            
+            const remarkDiv = document.getElementById('result-remark');
+            // Logic xếp loại theo yêu cầu:
+            // 13–15: Xuất sắc, 10–12: Tốt, 7–9: Khá, <7: Cần cố gắng
+            if (score >= 13) {
+                remarkDiv.innerHTML = "Xuất sắc! 🏆";
+                remarkDiv.className = "text-3xl font-black text-green-700 inline-block bg-green-100 px-6 py-2 rounded-full border border-green-300";
+            } else if (score >= 10) {
+                remarkDiv.innerHTML = "Tốt! 🌟";
+                remarkDiv.className = "text-3xl font-black text-blue-700 inline-block bg-blue-100 px-6 py-2 rounded-full border border-blue-300";
+            } else if (score >= 7) {
+                remarkDiv.innerHTML = "Khá! 👍";
+                remarkDiv.className = "text-3xl font-black text-orange-700 inline-block bg-orange-100 px-6 py-2 rounded-full border border-orange-300";
+            } else {
+                remarkDiv.innerHTML = "Cần cố gắng thêm! 💪";
+                remarkDiv.className = "text-3xl font-black text-gray-700 inline-block bg-gray-200 px-6 py-2 rounded-full border border-gray-400";
+            }
+
+            switchScreen('screen-result');
+        }
+
+    </script>
+</body>
+</html>
